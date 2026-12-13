@@ -138,7 +138,7 @@ ZTEST_USER_F(lc709203f, test_get_props__returns_ok)
 		FUEL_GAUGE_TEMPERATURE_DK,
 		FUEL_GAUGE_VOLTAGE_UV,
 		FUEL_GAUGE_SBS_MODE,
-		FUEL_GAUGE_DESIGN_CAPACITY,
+		FUEL_GAUGE_DESIGN_CAPACITY_MAH,
 		FUEL_GAUGE_CURRENT_DIRECTION,
 		FUEL_GAUGE_STATE_OF_CHARGE_ALARM_PCT,
 		FUEL_GAUGE_LOW_VOLTAGE_ALARM_UV,
@@ -147,12 +147,14 @@ ZTEST_USER_F(lc709203f, test_get_props__returns_ok)
 
 	int ret = fuel_gauge_get_props(fixture->dev, props, vals, ARRAY_SIZE(props));
 
+	zassert_ok(ret, "Getting supported properties failed.");
+
 #if CONFIG_EMUL
 	zassert_equal(vals[0].relative_state_of_charge_pct, 50);
 	zassert_equal(vals[1].temperature_dk, 0x0BA6);
 	zassert_equal(vals[2].voltage_uv, 3700 * 1000);
 	zassert_equal(vals[3].sbs_mode, 0x0001);
-	zassert_equal(vals[4].design_cap, 500);
+	zassert_equal(vals[4].design_cap_mah, 500);
 	zassert_true(((vals[5].current_direction == 0x0000) ||
 		      (vals[5].current_direction == 0x0001) ||
 		      (vals[5].current_direction == 0xFFFF)));
@@ -163,17 +165,15 @@ ZTEST_USER_F(lc709203f, test_get_props__returns_ok)
 	zassert_between_inclusive(vals[1].temperature_dk, 0x09E4, 0x0D04);
 	zassert_between_inclusive(vals[2].voltage_uv, 0, 0xFFFF * 1000);
 	zassert_between_inclusive(vals[3].sbs_mode, 0x0001, 0x0002);
-	zassert_true(((vals[4].design_cap == 100) || (vals[4].design_cap == 200) ||
-		      (vals[4].design_cap == 500) || (vals[4].design_cap == 1000) ||
-		      (vals[4].design_cap == 3000)));
+	zassert_true(((vals[4].design_cap_mah == 100) || (vals[4].design_cap_mah == 200) ||
+		      (vals[4].design_cap_mah == 500) || (vals[4].design_cap_mah == 1000) ||
+		      (vals[4].design_cap_mah == 3000)));
 	zassert_true(((vals[5].current_direction == 0x0000) ||
 		      (vals[5].current_direction == 0x0001) ||
 		      (vals[5].current_direction == 0xFFFF)));
 	zassert_between_inclusive(vals[6].state_of_charge_alarm_pct, 0, 100);
 	zassert_between_inclusive(vals[7].low_voltage_alarm_uv, 0, 0xFFFF * 1000);
 #endif
-
-	zassert_equal(ret, 0, "Getting bad property has a good status.");
 }
 
 ZTEST_USER_F(lc709203f, test_set_get_single_prop)
@@ -250,6 +250,21 @@ ZTEST_USER_F(lc709203f, test_state_of_charge_alarm_rejects_invalid_values)
 	zassert_ok(fuel_gauge_get_prop(fixture->dev, FUEL_GAUGE_STATE_OF_CHARGE_ALARM_PCT,
 				       &state_of_charge_alarm_get));
 	zassert_equal(state_of_charge_alarm_get.state_of_charge_alarm_pct, initial_alarm_pct);
+}
+
+ZTEST_USER_F(lc709203f, test_energy_unsupported)
+{
+	const fuel_gauge_prop_t props[] = {
+		FUEL_GAUGE_FULL_ENERGY_10_UWH,
+		FUEL_GAUGE_REMAINING_ENERGY_10_UWH,
+		FUEL_GAUGE_DESIGN_ENERGY_10_MWH,
+	};
+	union fuel_gauge_prop_val val = {0};
+
+	for (size_t i = 0; i < ARRAY_SIZE(props); i++) {
+		zassert_equal(fuel_gauge_get_prop(fixture->dev, props[i], &val), -ENOTSUP);
+		zassert_equal(fuel_gauge_set_prop(fixture->dev, props[i], val), -ENOTSUP);
+	}
 }
 
 ZTEST_SUITE(lc709203f, NULL, lc709203f_setup, NULL, NULL, NULL);

@@ -31,6 +31,10 @@ struct lc709203f_emul_data {
 	const struct i2c_emul_api *api;
 	/* A backing store for registers in the device. */
 	uint16_t regs[0x1B]; /* or enough to hold all used registers */
+#ifdef CONFIG_ZTEST
+	uint16_t initial_regs[0x1B];
+	bool initial_regs_saved;
+#endif
 };
 
 struct lc709203f_emul_cfg {
@@ -228,17 +232,46 @@ static const struct i2c_emul_api lc709203f_emul_api_i2c = {
 #ifdef CONFIG_ZTEST
 #include <zephyr/ztest.h>
 
-/* Add test reset handlers in when using emulators with tests */
-#define LC709203F_EMUL_RESET_RULE_BEFORE(inst) lc709203f_emul_reset(EMUL_DT_GET(DT_DRV_INST(inst)));
+static void lc709203f_emul_save_initial_regs(const struct emul *target)
+{
+	struct lc709203f_emul_data *data = target->data;
+
+	/* Save the register state after driver initialization, before the first test. */
+	if (!data->initial_regs_saved) {
+		memcpy(data->initial_regs, data->regs, sizeof(data->regs));
+		data->initial_regs_saved = true;
+	}
+}
+
+static void lc709203f_emul_restore_initial_regs(const struct emul *target)
+{
+	struct lc709203f_emul_data *data = target->data;
+
+	memcpy(data->regs, data->initial_regs, sizeof(data->regs));
+}
+
+#define LC709203F_EMUL_SAVE_INITIAL_REGS(inst)                                                     \
+	lc709203f_emul_save_initial_regs(EMUL_DT_GET(DT_DRV_INST(inst)));
+#define LC709203F_EMUL_RESTORE_INITIAL_REGS(inst)                                                  \
+	lc709203f_emul_restore_initial_regs(EMUL_DT_GET(DT_DRV_INST(inst)));
+
+static void lc709203f_gauge_reset_rule_before(const struct ztest_unit_test *test, void *data)
+{
+	ARG_UNUSED(test);
+	ARG_UNUSED(data);
+
+	DT_INST_FOREACH_STATUS_OKAY(LC709203F_EMUL_SAVE_INITIAL_REGS)
+}
 
 static void lc709203f_gauge_reset_rule_after(const struct ztest_unit_test *test, void *data)
 {
 	ARG_UNUSED(test);
 	ARG_UNUSED(data);
 
-	DT_INST_FOREACH_STATUS_OKAY(LC709203F_EMUL_RESET_RULE_BEFORE)
+	DT_INST_FOREACH_STATUS_OKAY(LC709203F_EMUL_RESTORE_INITIAL_REGS)
 }
-ZTEST_RULE(lc709203f_gauge_reset, NULL, lc709203f_gauge_reset_rule_after);
+ZTEST_RULE(lc709203f_gauge_reset, lc709203f_gauge_reset_rule_before,
+	   lc709203f_gauge_reset_rule_after);
 #endif /* CONFIG_ZTEST */
 
 /**

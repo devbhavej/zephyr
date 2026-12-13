@@ -287,4 +287,19 @@ ZTEST_F(ltc2959, test_set_some_props_failed__returns_err)
 	zassert_equal(ret, -ENOTSUP);
 }
 
+ZTEST_F(ltc2959, test_energy_unsupported)
+{
+	const fuel_gauge_prop_t props[] = {
+		FUEL_GAUGE_FULL_ENERGY_10_UWH,
+		FUEL_GAUGE_REMAINING_ENERGY_10_UWH,
+		FUEL_GAUGE_DESIGN_ENERGY_10_MWH,
+	};
+	union fuel_gauge_prop_val val = {0};
+
+	for (size_t i = 0; i < ARRAY_SIZE(props); i++) {
+		zassert_equal(fuel_gauge_get_prop(fixture->dev, props[i], &val), -ENOTSUP);
+		zassert_equal(fuel_gauge_set_prop(fixture->dev, props[i], val), -ENOTSUP);
+	}
+}
+
 ZTEST_SUITE(ltc2959, NULL, ltc2959_setup, NULL, NULL, NULL);

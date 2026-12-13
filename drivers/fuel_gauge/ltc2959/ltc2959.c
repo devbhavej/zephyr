@@ -539,6 +539,7 @@ static int ltc2959_get_prop(const struct device *dev, fuel_gauge_prop_t prop,
 			return ret;
 		}
 
+		/* This charge-only gauge reports remaining capacity in uAh. */
 		val->remaining_capacity_uah = ltc2959_counts_to_uah(acr, cfg);
 		break;
 	}
@@ -641,6 +642,7 @@ static int ltc2959_set_prop(const struct device *dev, fuel_gauge_prop_t prop,
 		break;
 
 	case FUEL_GAUGE_REMAINING_CAPACITY_UAH: {
+		/* Remaining capacity is supplied in uAh for this charge-only gauge. */
 		uint32_t counts = ltc2959_uah_to_counts(val.remaining_capacity_uah, cfg);
 
 		if (counts == LTC2959_ACR_CLR) {

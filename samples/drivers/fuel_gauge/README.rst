@@ -16,6 +16,12 @@ Second, the sample then reads the battery percentage and voltage proper periodic
 .. note::
    The sample does not set/write any properties to avoid misconfiguration the IC.
 
+Capacity logs distinguish charge from energy. Full and remaining charge use uAh; full and remaining
+energy use 10 uWh. Design charge uses mAh, and design energy uses 10 mWh. For SBS and BQ40Z50, a
+quantity that does not match ``CAPACITY_MODE`` is logged as unavailable in the current mode. The
+sample does not change that mode. Charge-only drivers leave energy unsupported. See
+:ref:`fuel_gauge_capacity_units` for details.
+
 Building and Running
 ********************
 
@@ -62,8 +68,8 @@ Sample output
    [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_CHARGE_CURRENT_UA" is not supported
    [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_CHARGE_VOLTAGE_UV" is not supported
    [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_STATUS" is not supported
-   [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_DESIGN_CAPACITY" is supported
-   [00:00:00.124,000] <inf> app:   Design capacity: 500
+   [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_DESIGN_CAPACITY_MAH" is supported
+   [00:00:00.124,000] <inf> app:   Design charge capacity: 500 mAh
    [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_DESIGN_VOLTAGE_MV" is not supported
    [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_SBS_ATRATE" is not supported
    [00:00:00.124,000] <inf> app: Property "FUEL_GAUGE_SBS_ATRATE_TIME_TO_FULL_MINS" is not supported

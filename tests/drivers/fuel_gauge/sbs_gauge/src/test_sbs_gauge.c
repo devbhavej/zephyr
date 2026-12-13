@@ -17,6 +17,7 @@
 #include <zephyr/ztest_assert.h>
 
 #include "test_sbs_gauge.h"
+#include "../../common/capacity.h"
 
 static void *sbs_gauge_new_api_setup(void)
 {
@@ -30,6 +31,13 @@ static void *sbs_gauge_new_api_setup(void)
 	zassert_true(device_is_ready(fixture.dev), "Fuel Gauge not found");
 
 	return &fixture;
+}
+
+static void sbs_gauge_after(void *arg)
+{
+	struct sbs_gauge_new_api_fixture *fixture = arg;
+
+	fixture->sbs_fuel_gauge->bus.i2c->mock_api = NULL;
 }
 
 ZTEST_USER_F(sbs_gauge_new_api, test_get_some_props_failed_returns_bad_status)
@@ -92,7 +100,10 @@ ZTEST_USER_F(sbs_gauge_new_api, test_set_some_props_failed_returns_err)
 
 ZTEST_USER_F(sbs_gauge_new_api, test_set_prop_can_be_get)
 {
+	union fuel_gauge_prop_val original_mode;
 	uint16_t word = BIT(15) | BIT(0);
+
+	zassert_ok(fuel_gauge_get_prop(fixture->dev, FUEL_GAUGE_SBS_MODE, &original_mode));
 
 	fuel_gauge_prop_t prop_types[] = {
 		FUEL_GAUGE_SBS_MFR_ACCESS,
@@ -133,6 +144,7 @@ ZTEST_USER_F(sbs_gauge_new_api, test_set_prop_can_be_get)
 	zassert_equal(get_props[2].sbs_remaining_time_alarm_mins, word);
 	zassert_equal(get_props[3].sbs_mode, word);
 	zassert_equal(get_props[4].sbs_at_rate, (int16_t)word);
+	zassert_ok(fuel_gauge_set_prop(fixture->dev, FUEL_GAUGE_SBS_MODE, original_mode));
 }
 
 ZTEST_USER_F(sbs_gauge_new_api, test_get_props__returns_ok)
@@ -156,7 +168,7 @@ ZTEST_USER_F(sbs_gauge_new_api, test_get_props__returns_ok)
 		FUEL_GAUGE_CHARGE_CURRENT_UA,
 		FUEL_GAUGE_CHARGE_VOLTAGE_UV,
 		FUEL_GAUGE_STATUS,
-		FUEL_GAUGE_DESIGN_CAPACITY,
+		FUEL_GAUGE_DESIGN_CAPACITY_MAH,
 		FUEL_GAUGE_DESIGN_VOLTAGE_MV,
 		FUEL_GAUGE_SBS_ATRATE,
 		FUEL_GAUGE_SBS_ATRATE_TIME_TO_FULL_MINS,
@@ -169,6 +181,30 @@ ZTEST_USER_F(sbs_gauge_new_api, test_get_props__returns_ok)
 	union fuel_gauge_prop_val props[ARRAY_SIZE(prop_types)];
 
 	zassert_ok(fuel_gauge_get_props(fixture->dev, prop_types, props, ARRAY_SIZE(props)));
+}
+
+ZTEST_F(sbs_gauge_new_api, test_capacity_modes)
+{
+	capacity_mock_install(fixture->sbs_fuel_gauge);
+	capacity_test_modes(fixture->dev);
+}
+
+ZTEST_F(sbs_gauge_new_api, test_capacity_io_errors)
+{
+	capacity_mock_install(fixture->sbs_fuel_gauge);
+	capacity_test_errors(fixture->dev);
+}
+
+ZTEST_F(sbs_gauge_new_api, test_capacity_aliases)
+{
+	capacity_mock_install(fixture->sbs_fuel_gauge);
+	capacity_test_aliases(fixture->dev);
+}
+
+ZTEST_F(sbs_gauge_new_api, test_capacity_mode_write_serialization)
+{
+	capacity_mock_install(fixture->sbs_fuel_gauge);
+	capacity_test_serialization(fixture->dev);
 }
 
 ZTEST_USER_F(sbs_gauge_new_api, test_set_props__returns_ok)
@@ -265,4 +301,4 @@ ZTEST_USER_F(sbs_gauge_new_api, test_set_get_single_prop)
 	zassert_equal(mfr_acc_get.sbs_mfr_access_word, test_value);
 }
 
-ZTEST_SUITE(sbs_gauge_new_api, NULL, sbs_gauge_new_api_setup, NULL, NULL, NULL);
+ZTEST_SUITE(sbs_gauge_new_api, NULL, sbs_gauge_new_api_setup, NULL, sbs_gauge_after, NULL);

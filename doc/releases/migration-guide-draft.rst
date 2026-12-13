@@ -575,6 +575,30 @@ Flash
              write-block-size = <16>;
      };
 
+Fuel Gauge
+==========
+
+* SBS and BQ40Z50 capacity getters now return ``-ENODATA`` when the requested quantity does not
+  match ``CAPACITY_MODE``, instead of exposing energy through charge properties.
+  Applications using ``FUEL_GAUGE_FULL_CHARGE_CAPACITY_UAH``, ``FUEL_GAUGE_REMAINING_CAPACITY_UAH``,
+  or ``FUEL_GAUGE_DESIGN_CAPACITY`` must handle this error. For energy-mode batteries, request
+  ``FUEL_GAUGE_FULL_ENERGY_10_UWH``, ``FUEL_GAUGE_REMAINING_ENERGY_10_UWH``, or
+  ``FUEL_GAUGE_DESIGN_ENERGY_10_MWH`` and read ``full_energy_10_uwh``, ``remaining_energy_10_uwh``,
+  or ``design_energy_10_mwh`` in ``union fuel_gauge_prop_val``, respectively. Getters do not change
+  the battery mode. Unsupported quantities return ``-ENOTSUP``.
+
+  Charge retains uAh for full and remaining capacity, and mAh for design capacity. Energy uses
+  10 uWh for full and remaining capacity, and 10 mWh for design capacity. Existing property values
+  and field widths are preserved. ``FUEL_GAUGE_DESIGN_CAPACITY_MAH`` and ``design_cap_mah`` are
+  explicit spellings of the existing design charge property and field;
+  ``FUEL_GAUGE_DESIGN_CAPACITY`` and ``design_cap`` remain non-deprecated aliases.
+
+  The neutral ``FUEL_GAUGE_FULL_CHARGE_CAPACITY`` and ``FUEL_GAUGE_REMAINING_CAPACITY`` names and
+  their union fields remain deprecated, as in Zephyr 4.5. They share the charge properties' enum
+  values and therefore also return ``-ENODATA`` in SBS energy mode. Code using these aliases to
+  obtain energy must migrate to the energy properties, not just rename its charge fields.
+  See :ref:`fuel_gauge_capacity_units` for the fixed units and mode behavior. (:github:`118944`)
+
 GPIO
 ====
 

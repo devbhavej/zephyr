@@ -12,6 +12,10 @@
 #include <zephyr/ztest.h>
 #include <zephyr/ztest_assert.h>
 
+#ifdef CONFIG_EMUL
+#include "../../common/capacity.h"
+#endif
+
 struct bq40z50_fixture {
 	const struct device *dev;
 	const struct fuel_gauge_driver_api *api;
@@ -115,7 +119,7 @@ ZTEST_USER_F(bq40z50, test_get_props__returns_ok)
 		FUEL_GAUGE_CHARGE_CURRENT_UA,
 		FUEL_GAUGE_CHARGE_VOLTAGE_UV,
 		FUEL_GAUGE_STATUS,
-		FUEL_GAUGE_DESIGN_CAPACITY,
+		FUEL_GAUGE_DESIGN_CAPACITY_MAH,
 		FUEL_GAUGE_DESIGN_VOLTAGE_MV,
 		FUEL_GAUGE_SBS_ATRATE,
 		FUEL_GAUGE_SBS_ATRATE_TIME_TO_FULL_MINS,
@@ -147,7 +151,7 @@ ZTEST_USER_F(bq40z50, test_get_props__returns_ok)
 	zassert_equal(vals[13].chg_current_ua, 1 * 1000);
 	zassert_equal(vals[14].chg_voltage_uv, 1 * 1000);
 	/* Not testing props[15]. This property is the status and only has only status bits */
-	zassert_equal(vals[16].design_cap, 1);
+	zassert_equal(vals[16].design_cap_mah, 1);
 	zassert_equal(vals[17].design_volt_mv, 14400);
 	zassert_equal(vals[18].sbs_at_rate, 0);
 	zassert_equal(vals[19].sbs_at_rate_time_to_full_mins, 65535);
@@ -174,7 +178,7 @@ ZTEST_USER_F(bq40z50, test_get_props__returns_ok)
 	zassert_between_inclusive(vals[13].chg_current_ua, 0, 65535 * 1000);
 	zassert_between_inclusive(vals[14].chg_voltage_uv, 0, 65535 * 1000);
 	/* Not testing props[15]. This property is the status and only has only status bits */
-	zassert_between_inclusive(vals[16].design_cap, 0, 65535);
+	zassert_between_inclusive(vals[16].design_cap_mah, 0, 65535);
 	zassert_between_inclusive(vals[17].design_volt_mv, 0, 18000);
 	zassert_between_inclusive(vals[18].sbs_at_rate, -32768, 32767);
 	zassert_between_inclusive(vals[19].sbs_at_rate_time_to_full_mins, 0, 65535);
@@ -186,4 +190,40 @@ ZTEST_USER_F(bq40z50, test_get_props__returns_ok)
 #endif
 }
 
-ZTEST_SUITE(bq40z50, NULL, bq40z50_setup, NULL, NULL, NULL);
+static void bq40z50_after(void *arg)
+{
+	ARG_UNUSED(arg);
+#ifdef CONFIG_EMUL
+	const struct emul *emul = EMUL_DT_GET(DT_COMPAT_GET_ANY_STATUS_OKAY(ti_bq40z50));
+
+	emul->bus.i2c->mock_api = NULL;
+#endif
+}
+
+#ifdef CONFIG_EMUL
+ZTEST_F(bq40z50, test_capacity_modes)
+{
+	capacity_mock_install(EMUL_DT_GET(DT_COMPAT_GET_ANY_STATUS_OKAY(ti_bq40z50)));
+	capacity_test_modes(fixture->dev);
+}
+
+ZTEST_F(bq40z50, test_capacity_io_errors)
+{
+	capacity_mock_install(EMUL_DT_GET(DT_COMPAT_GET_ANY_STATUS_OKAY(ti_bq40z50)));
+	capacity_test_errors(fixture->dev);
+}
+
+ZTEST_F(bq40z50, test_capacity_aliases)
+{
+	capacity_mock_install(EMUL_DT_GET(DT_COMPAT_GET_ANY_STATUS_OKAY(ti_bq40z50)));
+	capacity_test_aliases(fixture->dev);
+}
+
+ZTEST_F(bq40z50, test_capacity_mode_write_serialization)
+{
+	capacity_mock_install(EMUL_DT_GET(DT_COMPAT_GET_ANY_STATUS_OKAY(ti_bq40z50)));
+	capacity_test_serialization(fixture->dev);
+}
+#endif
+
+ZTEST_SUITE(bq40z50, NULL, bq40z50_setup, NULL, bq40z50_after, NULL);
